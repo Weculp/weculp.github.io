@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Massive Mass Outbreak Tracker — Vikalp Thukral</title>
+<meta name="description" content="Track every catch and multi-KO path through a Massive Mass Outbreak in Pokémon Legends: Arceus, without the rows that repeat." />
+<meta property="og:title" content="Massive Mass Outbreak Tracker" />
+<meta property="og:description" content="Every path through an outbreak in Pokémon Legends: Arceus, without the repeats." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://www.vikalpthukral.com/mmo/" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet" />
+<script>
+  (function () {
+    var t = null; try { t = localStorage.getItem('theme'); } catch (e) {}
+    document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  })();
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fafaf7; --raised: #fff; --ink: #0a0b0d; --muted: #565a63; --rule: rgba(10,11,13,.14);
+    --accent: #0a7f8f; --on: #fff; --gold: #a86a00;
+    --c1: #4a5160; --c2: #0a7f8f; --c3: #b05a00; --c4: #b3263f;
+    --tint: 15%;
+    --display: "Inter Tight", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, sans-serif;
+    --label: 3rem; --row: 34px;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #09090b; --raised: #131317; --ink: #ececf0; --muted: #9a9ea8; --rule: rgba(236,236,240,.16);
+    --accent: #4fd1c5; --on: #09090b; --gold: #ffc857;
+    --c1: #c3c8d4; --c2: #4fd1c5; --c3: #ffa552; --c4: #ff7a8d;
+    --tint: 17%;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 clamp(.75rem, 3vw, 2rem); }
+
+  .top { display: flex; justify-content: space-between; align-items: center; padding-block: 1rem; }
+  .top a { font: 700 1rem var(--display); text-decoration: none; }
+  .top a:hover { color: var(--accent); }
+  .top button { min-height: 40px; color: var(--muted); font-size: .9rem; }
+  .top button:hover { color: var(--ink); }
+
+  h1 { font: 800 clamp(1.7rem, 4.4vw, 2.7rem)/1.08 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+  .setup { display: flex; flex-wrap: wrap; gap: 1rem 2.25rem; align-items: end; margin: 1.5rem 0 1rem; }
+  fieldset { border: 0; padding: 0; }
+  legend { padding: 0; font-size: .875rem; color: var(--muted); margin-bottom: .35rem; }
+  .sizes { display: flex; gap: .35rem; }
+  .sizes label { position: relative; }
+  .sizes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .sizes span { display: grid; place-items: center; min-width: 3.1rem; height: 3.1rem; font: 700 1.5rem var(--display); color: var(--muted); border-bottom: 3px solid var(--rule); }
+  .sizes input:hover + span { color: var(--ink); }
+  .sizes input:checked + span { color: var(--on); background: var(--ink); border-color: var(--ink); }
+  .sizes input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .follow { display: flex; gap: .6rem; align-items: center; min-height: 3.1rem; cursor: pointer; }
+  .follow input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+  .note { color: var(--muted); max-width: 68ch; margin-bottom: 1.25rem; }
+
+  /* current row: same columns as the map beneath it */
+  .dock { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-block: .75rem .7rem; border-bottom: 2px solid var(--ink); }
+  .dockhead { display: flex; justify-content: space-between; gap: 1rem; font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .say { font: 600 clamp(1.05rem, 2.6vw, 1.4rem)/1.3 var(--display); margin: .2rem 0 .6rem; min-height: 1.3em; }
+  .lead { margin-top: .3rem; color: var(--accent); font-weight: 600; font-size: .95rem; }
+  .lead:empty { display: none; }
+  .say span { transition: opacity .15s; }
+  .say.stepping span:not(.here) { opacity: .5; }
+  .strip { display: grid; gap: 2px; margin-left: var(--label); }
+  .strip button { height: 54px; font: 800 1.6rem var(--display); color: var(--on); background: var(--c); }
+  .strip button.tail { background: none; color: var(--ink); border: 2px solid var(--rule); font-size: 1.1rem; }
+  .strip button.here { box-shadow: inset 0 0 0 3px var(--bg), 0 0 0 3px var(--ink); z-index: 1; }
+  .strip button.past { background: color-mix(in srgb, var(--c) var(--tint), var(--bg)); color: var(--c); }
+  .acts { display: flex; flex-wrap: wrap; gap: .5rem; margin: .65rem 0 0 var(--label); }
+  .acts button { min-height: 44px; padding: 0 1.1rem; font-weight: 600; border: 1.5px solid var(--rule); }
+  .acts button:hover:not(:disabled) { border-color: var(--ink); }
+  .acts .go { background: var(--ink); color: var(--bg); border-color: var(--ink); flex: 1 1 13rem; }
+  .acts .go:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on); }
+  .acts .hit { color: var(--gold); }
+  .acts button:disabled { opacity: .4; cursor: default; }
+
+  .map { display: grid; gap: 2px; margin-top: 1rem; grid-auto-rows: var(--row); }
+  .num { grid-column: 1; text-align: left; font-size: .875rem; font-variant-numeric: tabular-nums; color: var(--muted); display: flex; align-items: center; gap: .3rem; padding: 0; }
+  .num:hover { color: var(--ink); }
+  .num.cur { color: var(--ink); font-weight: 600; box-shadow: inset 4px 0 0 var(--ink); padding-left: .6rem; }
+  .num.n { text-decoration: line-through; opacity: .65; }
+  .num.s { color: var(--gold); font-weight: 600; }
+  .blk { background: color-mix(in srgb, var(--c) var(--tint), var(--bg)); color: var(--c); font: 700 .95rem var(--display); cursor: pointer; }
+  .blk b { position: sticky; top: var(--dock, 240px); display: grid; place-items: center; height: var(--row); font-weight: inherit; }
+  .blk.tail { background: none; color: var(--muted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--rule); }
+  .blk.over { opacity: .28; }
+  .blk.cur { background: var(--c); color: var(--on); opacity: 1; }
+  .blk.tail.cur { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+  .blk.hit { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); opacity: 1; }
+
+  .foot { display: flex; justify-content: flex-end; padding-block: 1rem 2.5rem; }
+  .foot button { min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .foot button:hover { color: var(--c4); }
+  .help { border-top: 1px solid var(--rule); padding-block: 2rem 4rem; display: grid; gap: 2rem 3rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .help h2 { font: 700 1.2rem var(--display); margin-bottom: .6rem; }
+  .help li + li, .help p + p { margin-top: .5rem; }
+  .help ol { padding-left: 1.2rem; }
+  .help p, .help li { max-width: 62ch; }
+  .small { grid-column: 1 / -1; color: var(--muted); font-size: .875rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (max-width: 600px) {
+    :root { --label: 2.2rem; }
+    .acts { margin-left: 0; }
+    .strip button { height: 46px; font-size: 1.3rem; }
+    .acts { flex-wrap: nowrap; gap: .35rem; }
+    .acts button { padding: 0 .6rem; font-size: .9rem; white-space: nowrap; }
+    .acts .go { flex: 1 1 auto; }
+    .say { min-height: 2.6em; }
+  }
+  @media (max-height: 560px) { .dock { position: static; } .blk b { top: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="/">Vikalp Thukral</a><button id="theme" type="button">Switch theme</button></div>
+  <main>
+    <h1>Massive Mass Outbreak tracker</h1>
+    <div class="setup">
+      <fieldset><legend>First wave, Pokémon in it</legend><div class="sizes" id="first"></div></fieldset>
+      <fieldset><legend>Second wave</legend><div class="sizes" id="second"></div></fieldset>
+      <label class="follow" id="followBox"><input type="checkbox" id="follow" /> A second wave comes after this one</label>
+    </div>
+    <p class="note" id="note"></p>
+
+    <section class="dock" id="dock" aria-label="Current row">
+      <div class="dockhead"><span id="where"></span><span id="seen"></span></div>
+      <p class="lead" id="lead"></p>
+      <p class="say" id="say" aria-live="polite"></p>
+      <div class="strip" id="strip"></div>
+      <div class="acts">
+        <button class="go" id="go" type="button">No shiny, next row</button>
+        <button class="hit" id="hit" type="button">Found a shiny</button>
+        <button id="undo" type="button">Undo</button>
+      </div>
+    </section>
+
+    <section class="map" id="map" aria-label="All rows"></section>
+    <div class="foot"><button id="clear" type="button">Clear this list</button></div>
+  </main>
+
+  <section class="help">
+    <div>
+      <h2>Running a row</h2>
+      <ol>
+        <li>Turn autosave off in the game's settings.</li>
+        <li>Save by hand a short way from the outbreak, before you touch anything in it.</li>
+        <li>Follow the row from left to right. Look at every Pokémon that appears.</li>
+        <li>No shiny? Close the game, reload your save and start the next row.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Reading the blocks</h2>
+      <p><strong>1</strong> means catch a single Pokémon without a battle, or beat it alone.</p>
+      <p><strong>2, 3 or 4</strong> means pull that many into one battle and beat or catch them all before it ends.</p>
+      <p>The outlined block is what's left once nothing more can appear. The order no longer matters, but stay close: walking out of sight with fewer than four left changes the second wave.</p>
+      <p>Rows that open the same way share a block, so you can see what the next row changes.</p>
+    </div>
+    <div>
+      <h2>Why some rows are left out</h2>
+      <p>Each time you clear Pokémon, the game picks the replacements from a fixed sequence. How many you clear at once decides which ones you get.</p>
+      <p>Finishing with a 3 when two or three are left to appear only shows Pokémon that neighbouring rows show too. It does change the second wave, so tick the box if there is one.</p>
+    </div>
+    <p class="small">Progress is saved in this browser only. Keys: N next row, S shiny, U undo, left and right arrows to move through the steps. Based on the multi-battle method popularised by Austin John Plays. Fan-made; not affiliated with Nintendo or The Pokémon Company.</p>
+  </section>
+</div>
+
+<script src="paths.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const KEY = 'mmo-tracker-v1';
+  const SIZES = [8, 9, 10, 6, 7];
+  const state = { size: 10, follow: false, marks: {}, cur: {}, lead: null };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY)) || {};
+    if (SIZES.includes(s.size)) state.size = s.size;
+    state.follow = !!s.follow;
+    if (s.marks && typeof s.marks === 'object') state.marks = s.marks;
+    if (s.lead && s.lead.id && [8, 9, 10].includes(s.lead.size)) state.lead = s.lead;
+    if (s.cur && typeof s.cur === 'object') state.cur = s.cur;
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+  let rows = [], blocks = [], nums = [], step = -1, history = [], armed = 0;
+  const first = () => state.size >= 8;
+  /* second-wave marks belong to the first-wave row that led there */
+  const slot = () => first() || !state.lead ? String(state.size) : state.size + '@' + state.lead.size + ':' + state.lead.id;
+  const marks = () => state.marks[slot()] || (state.marks[slot()] = {});
+  const leadRow = () => state.lead && MMO.buildRows(state.lead.size).find(r => r.id === state.lead.id);
+  const index = () => Math.max(0, rows.findIndex(r => r.id === state.cur[slot()]));
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  /* "catch 3 one at a time, knock out 2 together": one entry per run of steps */
+  function phrases(row) {
+    const out = [];
+    for (let i = 0; i < row.steps.length;) {
+      const k = row.steps[i];
+      let j = i + 1;
+      while (k === 1 && row.steps[j] === 1) j++;
+      const n = j - i;
+      out.push({ from: i, to: j, text: k > 1 ? 'knock out ' + k + ' together' : n > 1 ? 'catch ' + n + ' one at a time' : 'catch 1' });
+      i = j;
+    }
+    if (row.tail) out.push({ from: row.steps.length, to: row.steps.length + 1, text: 'clear the last ' + row.tail });
+    out.forEach((p, i) => { p.text = (i ? p.text : p.text[0].toUpperCase() + p.text.slice(1)) + (i < out.length - 1 ? ', ' : '.'); });
+    return out;
+  }
+
+  function pickers() {
+    [['first', [8, 9, 10]], ['second', [6, 7]]].forEach(([id, list]) => list.forEach(n => {
+      const l = el('label'), i = el('input'), s = el('span', '', n);
+      i.type = 'radio'; i.name = 'size'; i.value = n; i.checked = n === state.size;
+      i.setAttribute('aria-label', n + ' Pokémon');
+      i.onchange = () => {
+        if (first() && n < 8) state.lead = { size: state.size, id: rows[index()].id };
+        state.size = n; history = []; build(); };
+      l.append(i, s); $(id).append(l);
+    }));
+    $('follow').checked = state.follow;
+    $('follow').onchange = e => { state.follow = e.target.checked; history = []; build(); };
+  }
+
+  function build() {
+    const keep = first() && state.follow;
+    rows = MMO.listRows(state.size, keep);
+    const dropped = MMO.buildRows(state.size).filter(r => r.repeat).length;
+    $('followBox').style.display = first() ? '' : 'none';
+    const plural = dropped === 1 ? 'row' : 'rows';
+    $('note').textContent = keep
+      ? 'All ' + rows.length + ' rows. The ' + dropped + ' marked ↻ repeat first-wave Pokémon from other rows and only change the second wave.'
+      : rows.length + ' rows. ' + dropped + ' more ' + plural + ' left out, because every Pokémon in ' + (dropped === 1 ? 'it' : 'them') + ' also shows up in the rows below.'
+        + (first() ? '' : ' Do the first-wave row shown below each time, then a row from this list. To change it, pick another row under First wave and come back.');
+
+    const map = $('map');
+    map.textContent = '';
+    map.style.gridTemplateColumns = 'var(--label) repeat(' + state.size + ', minmax(0, 1fr))';
+    blocks = []; nums = [];
+    rows.forEach((r, y) => {
+      const b = el('button', 'num', (y + 1) + (keep && r.repeat ? ' ↻' : ''));
+      b.type = 'button'; b.style.gridRow = y + 1;
+      b.onclick = () => go(y);
+      nums.push(b); map.append(b);
+      let col = 2;
+      r.steps.concat(r.tail ? [r.tail] : []).forEach((k, d) => {
+        const tail = d === r.steps.length;
+        const id = r.steps.slice(0, d + 1).join('-') + (tail ? 't' : '');
+        const last = blocks.find(q => q.id === id);
+        if (last) last.to = y;
+        else blocks.push({ id, k, tail, col, from: y, to: y });
+        col += k;
+      });
+    });
+    blocks.forEach(q => {
+      q.el = el('div', 'blk');
+      q.el.setAttribute('aria-hidden', 'true');
+      q.el.append(el('b', '', q.k));
+      q.el.style.gridArea = (q.from + 1) + ' / ' + q.col + ' / ' + (q.to + 2) + ' / ' + (q.col + q.k);
+      if (!q.tail) q.el.style.setProperty('--c', 'var(--c' + q.k + ')');
+      q.el.onclick = () => {
+        for (let y = q.from; y <= q.to; y++) if (!marks()[rows[y].id]) return go(y);
+        go(q.from);
+      };
+      map.append(q.el);
+    });
+    step = -1;
+    paint();
+  }
+
+  function paint() {
+    const m = marks(), y = index(), row = rows[y];
+    state.cur[slot()] = row.id;
+    save();
+    const seen = new Set(), all = new Set();
+    rows.forEach(r => r.seen.forEach(p => { all.add(p); if (m[r.id]) seen.add(p); }));
+    const fresh = row.seen.filter(p => !seen.has(p)).length;
+    const done = rows.filter(r => m[r.id]).length;
+
+    $('where').textContent = 'Row ' + (y + 1) + ' of ' + rows.length;
+    $('seen').textContent = m[row.id] === 's' ? 'Shiny found in this row' : m[row.id] ? 'Already done'
+      : fresh ? fresh + ' new here, ' + seen.size + '/' + all.size + ' seen' : 'Only the second wave is new';
+
+    const lead = !first() && leadRow();
+    $('lead').textContent = lead ? 'First wave of ' + state.lead.size + ': ' + phrases(lead).map(p => p.text).join('') : '';
+    const say = $('say'); say.textContent = '';
+    say.classList.toggle('stepping', step >= 0);
+    phrases(row).forEach(p => say.append(el('span', step >= p.from && step < p.to ? 'here' : '', p.text)));
+
+    const strip = $('strip'); strip.textContent = '';
+    strip.style.gridTemplateColumns = 'repeat(' + state.size + ', minmax(0, 1fr))';
+    const parts = row.steps.concat(row.tail ? [row.tail] : []);
+    parts.forEach((k, i) => {
+      const tail = i === row.steps.length;
+      const b = el('button', (tail ? 'tail' : '') + (i < step ? ' past' : i === step ? ' here' : ''), tail ? (k > 1 ? 'last ' + k : k) : k);
+      b.type = 'button'; b.style.gridColumn = 'span ' + k;
+      if (!tail) b.style.setProperty('--c', 'var(--c' + k + ')');
+      b.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + (tail ? 'clear the last ' + k : k > 1 ? 'knock out ' + k + ' in one battle' : 'catch 1'));
+      if (i === step) b.setAttribute('aria-current', 'step');
+      b.onclick = () => { step = step === i ? -1 : i; paint(); $('strip').children[i].focus({ preventScroll: true }); };
+      strip.append(b);
+    });
+
+    nums.forEach((b, i) => {
+      const k = m[rows[i].id];
+      b.className = 'num' + (k ? ' ' + k : '') + (i === y ? ' cur' : '');
+      b.setAttribute('aria-label', 'Row ' + (i + 1) + (k === 's' ? ', shiny found' : k ? ', done' : '') + ': ' + phrases(rows[i]).map(p => p.text).join(''));
+      if (i === y) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+    blocks.forEach(q => {
+      const span = rows.slice(q.from, q.to + 1);
+      q.el.className = 'blk' + (q.tail ? ' tail' : '')
+        + (y >= q.from && y <= q.to ? ' cur' : '')
+        + (span.every(r => m[r.id]) ? ' over' : '')
+        + (q.tail && m[span[0].id] === 's' ? ' hit' : '');
+    });
+    $('go').textContent = done === rows.length ? 'Every row is done' : m[row.id] ? 'Next row' : 'No shiny, next row';
+    $('go').disabled = done === rows.length;
+    $('undo').disabled = !history.length && !m[row.id];
+    $('undo').textContent = !history.length && m[row.id] ? 'Unmark' : 'Undo';
+    $('clear').disabled = !Object.keys(m).length;
+    disarm();
+    document.documentElement.style.setProperty('--dock', $('dock').offsetHeight + 'px');
+  }
+
+  function go(y) {
+    state.cur[slot()] = rows[y].id; step = -1; paint();
+    if (getComputedStyle($('dock')).position === 'static') return;
+    const r = nums[y].getBoundingClientRect();
+    if (r.top < $('dock').getBoundingClientRect().bottom || r.bottom > innerHeight - 20) {
+      const room = innerHeight - $('dock').offsetHeight;
+      scrollTo({ top: scrollY + r.top - $('dock').offsetHeight - room / 3,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }
+
+  function mark(kind) {
+    const m = marks(), y = index(), id = rows[y].id;
+    if (kind === 's' || !m[id]) { history.push([id, m[id]]); m[id] = kind; }
+    if (kind === 's') return paint();
+    for (let i = 1; i < rows.length; i++) {
+      const n = (y + i) % rows.length;
+      if (!m[rows[n].id]) return go(n);
+    }
+    paint();
+  }
+
+  function undo() {
+    const h = history.pop();
+    if (!h) { delete marks()[rows[index()].id]; return paint(); }
+    if (h[1]) marks()[h[0]] = h[1]; else delete marks()[h[0]];
+    go(rows.findIndex(r => r.id === h[0]));
+  }
+
+  function disarm() { clearTimeout(armed); armed = 0; $('clear').textContent = 'Clear this list'; }
+
+  $('go').onclick = () => mark('n');
+  $('hit').onclick = () => mark('s');
+  $('undo').onclick = undo;
+  $('clear').onclick = () => {
+    if (!armed) {
+      $('clear').textContent = 'Clear all marks on this list? Press again';
+      armed = setTimeout(disarm, 4000);
+      return;
+    }
+    state.marks[slot()] = {}; delete state.cur[slot()]; history = []; step = -1; paint();
+  };
+  $('theme').onclick = () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+  };
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.matches('input')) return;
+    const k = e.key.toLowerCase(), max = $('strip').children.length - 1;
+    if (k === 'n' && !$('go').disabled) mark('n');
+    else if (k === 's') mark('s');
+    else if (k === 'u') undo();
+    else if (k === 'arrowright') { step = Math.min(max, step + 1); paint(); }
+    else if (k === 'arrowleft') { step = Math.max(-1, step - 1); paint(); }
+    else return;
+    e.preventDefault();
+  });
+  addEventListener('resize', () => document.documentElement.style.setProperty('--dock', $('dock').offsetHeight + 'px'));
+
+  /* keep the phone awake while both hands are on the Switch */
+  let lock = null, wanted = false;
+  const wake = async () => {
+    if (!wanted || document.hidden || !navigator.wakeLock || (lock && !lock.released)) return;
+    try { lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  };
+  $('dock').addEventListener('click', () => { wanted = true; wake(); });
+  document.addEventListener('visibilitychange', wake);
+
+  pickers();
+  build();
+})();
+</script>
+</body>
+</html>
